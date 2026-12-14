@@ -109,6 +109,12 @@
     background: #e3efe7;
     font-weight: bold;
   }
+  .chat-item.non-letta {
+    font-weight: bold;
+    font-size: 18px;
+    border-color: var(--accent);
+    background: #eef4f0;
+  }
   .chat-item-nome {
     white-space: nowrap;
     overflow: hidden;
@@ -486,6 +492,19 @@
   box2.setAttribute('readonly', true);
   labelBox2.textContent = 'Interlocutore dice';
 
+  function paginaVisibileEAttiva() {
+    return document.visibilityState === 'visible' && document.hasFocus();
+  }
+
+  function segnaComeLetta(id) {
+    if (!id || !archivio[id]) return;
+    if (archivio[id].nonLetti) {
+      archivio[id].nonLetti = false;
+      salvaArchivio();
+      aggiornaListaSidebar();
+    }
+  }
+
   function aggiornaEtichetteInterlocutore(nomeChat) {
     const nomePulito = (nomeChat || 'Interlocutore').trim();
     labelBox2.textContent = `${nomePulito} dice`;
@@ -497,7 +516,10 @@
     ids.forEach(id => {
       const chat = archivio[id];
       const div = document.createElement('div');
-      div.className = 'chat-item' + (id === chatAttivaId ? ' attiva' : '');
+      let classi = 'chat-item';
+      if (id === chatAttivaId) classi += ' attiva';
+      if (chat.nonLetti) classi += ' non-letta';
+      div.className = classi;
       div.innerHTML = `<span class="chat-item-nome">${chat.nome}</span>`;
       div.addEventListener('click', () => apriChat(id));
       listaChatEl.appendChild(div);
@@ -515,6 +537,9 @@
     ultimaScritturaOspite = 0;
     const chat = archivio[id];
     if (!chat) return;
+
+    chat.nonLetti = false;
+    salvaArchivio();
 
     aggiornaListaSidebar();
     schermataVuota.style.display = 'none';
@@ -564,10 +589,19 @@
             ultimaScritturaOspite = adesso;
           }
 
-          box2.value = testoRicevuto;
           archivio[chatAttivaId].testo2 = testoRicevuto;
+
+          if (haContenuto && (chatAttivaId !== id || !paginaVisibileEAttiva())) {
+            archivio[chatAttivaId].nonLetti = true;
+            aggiornaListaSidebar();
+          }
+
           salvaArchivio();
-          scorriInBasso(box2);
+
+          if (chatAttivaId === id) {
+            box2.value = testoRicevuto;
+            scorriInBasso(box2);
+          }
         }
       });
 
@@ -586,6 +620,24 @@
     });
   }
 
+  window.addEventListener('focus', () => {
+    if (chatAttivaId) segnaComeLetta(chatAttivaId);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (paginaVisibileEAttiva() && chatAttivaId) {
+      segnaComeLetta(chatAttivaId);
+    }
+  });
+
+  box1.addEventListener('focus', () => {
+    if (chatAttivaId) segnaComeLetta(chatAttivaId);
+  });
+
+  box2.addEventListener('focus', () => {
+    if (chatAttivaId) segnaComeLetta(chatAttivaId);
+  });
+
   // Nuova chat
   document.getElementById('btn-nuova').addEventListener('click', () => {
     const nome = prompt('Nome contatto o titolo della chat:');
@@ -595,6 +647,7 @@
       nome: nome.trim(),
       testo1: '',
       testo2: '',
+      nonLetti: false,
       creataIl: Date.now()
     };
     salvaArchivio();
