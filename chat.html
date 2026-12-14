@@ -76,7 +76,7 @@
     background: var(--danger);
   }
   .btn-danger:hover {
-    background: var(--danger-hover);
+    background: #872828;
   }
 
   #lista-chat {
@@ -299,7 +299,6 @@
 (function() {
   const params = new URLSearchParams(window.location.search);
   const stanzaOspiteId = params.get('ospite');
-  const nomeOspiteParam = params.get('nome');
   const isOspite = Boolean(stanzaOspiteId);
 
   const sidebar = document.getElementById('sidebar');
@@ -320,6 +319,58 @@
   let peer = null;
   let connAttiva = null;
   let chatAttivaId = null;
+
+  // Soglia di assenza sulla scrittura dell'ospite: 5 minuti
+  const SOGLIA_ASSENZA_MS = 5 * 60 * 1000;
+  let ultimaScritturaOspite = 0;
+
+  // Gestione audio (doppio tono sintetico Web Audio API)
+  let audioCtx = null;
+
+  function sbloccaAudio() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtx) {
+      audioCtx = new AudioCtx();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  document.addEventListener('pointerdown', sbloccaAudio, { passive: true });
+  document.addEventListener('keydown', sbloccaAudio, { passive: true });
+
+  function riproduciDoppioTono() {
+    sbloccaAudio();
+    if (!audioCtx) return;
+
+    try {
+      const ora = audioCtx.currentTime;
+
+      function suonaImpulso(frequenza, inizio, durata) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(frequenza, inizio);
+
+        gain.gain.setValueAtTime(0.001, inizio);
+        gain.gain.exponentialRampToValueAtTime(0.08, inizio + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, inizio + durata);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(inizio);
+        osc.stop(inizio + durata + 0.02);
+      }
+
+      suonaImpulso(660, ora, 0.09);
+      suonaImpulso(880, ora + 0.14, 0.11);
+    } catch (e) {
+      // Ignora eventuali blocchi residui del browser
+    }
+  }
 
   // Archivio locale (usato solo dal Webmaster)
   const STORAGE_KEY = 'mp_private_chats_v1';
@@ -362,7 +413,7 @@
 
     box2.removeAttribute('readonly');
     box2.placeholder = 'Scrivi qui...';
-    labelBox2.textContent = nomeOspiteParam ? 'Scrivi qui' : 'Scrivi qui';
+    labelBox2.textContent = 'Scrivi qui';
     btnSvuota2.style.display = 'inline-block';
 
     peer = new Peer();
@@ -461,6 +512,7 @@
     }
 
     chatAttivaId = id;
+    ultimaScritturaOspite = 0;
     const chat = archivio[id];
     if (!chat) return;
 
@@ -501,8 +553,19 @@
 
       conn.on('data', (dati) => {
         if (dati.tipo === 'aggiorna_box2') {
-          box2.value = dati.testo;
-          archivio[chatAttivaId].testo2 = dati.testo;
+          const testoRicevuto = dati.testo || '';
+          const haContenuto = testoRicevuto.trim().length > 0;
+          const adesso = Date.now();
+
+          if (haContenuto) {
+            if (ultimaScritturaOspite === 0 || (adesso - ultimaScritturaOspite) >= SOGLIA_ASSENZA_MS) {
+              riproduciDoppioTono();
+            }
+            ultimaScritturaOspite = adesso;
+          }
+
+          box2.value = testoRicevuto;
+          archivio[chatAttivaId].testo2 = testoRicevuto;
           salvaArchivio();
           scorriInBasso(box2);
         }
