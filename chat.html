@@ -278,7 +278,7 @@
       <!-- RIQUADRO 1: WEBMASTER -->
       <div class="box-gruppo">
         <div class="box-header">
-          <span id="label-box1">Il tuo spazio</span>
+          <span id="label-box1">Michele dice</span>
           <button class="btn-mini" id="btn-svuota1" style="display: none;">Svuota campo</button>
         </div>
         <textarea id="box1" class="riquadro-fisso" placeholder="Scrivi qui..."></textarea>
@@ -287,7 +287,7 @@
       <!-- RIQUADRO 2: INTERLOCUTORE -->
       <div class="box-gruppo">
         <div class="box-header">
-          <span id="label-box2">Spazio interlocutore</span>
+          <span id="label-box2">Interlocutore dice</span>
           <button class="btn-mini" id="btn-svuota2" style="display: none;">Svuota il mio campo</button>
         </div>
         <textarea id="box2" class="riquadro-fisso" placeholder="In attesa del testo..."></textarea>
@@ -299,6 +299,7 @@
 (function() {
   const params = new URLSearchParams(window.location.search);
   const stanzaOspiteId = params.get('ospite');
+  const nomeOspiteParam = params.get('nome');
   const isOspite = Boolean(stanzaOspiteId);
 
   const sidebar = document.getElementById('sidebar');
@@ -360,8 +361,8 @@
     labelBox1.textContent = 'Messaggio ricevuto';
 
     box2.removeAttribute('readonly');
-    box2.placeholder = 'Scrivi qui la tua risposta...';
-    labelBox2.textContent = 'Il tuo spazio (scrivi qui)';
+    box2.placeholder = 'Scrivi qui...';
+    labelBox2.textContent = nomeOspiteParam ? 'Scrivi qui' : 'Scrivi qui';
     btnSvuota2.style.display = 'inline-block';
 
     peer = new Peer();
@@ -429,10 +430,15 @@
   btnSvuota1.style.display = 'inline-block';
 
   box1.removeAttribute('readonly');
-  labelBox1.textContent = 'Il tuo spazio (scrivi qui)';
+  labelBox1.textContent = 'Michele dice';
 
   box2.setAttribute('readonly', true);
-  labelBox2.textContent = 'Risposta interlocutore';
+  labelBox2.textContent = 'Interlocutore dice';
+
+  function aggiornaEtichetteInterlocutore(nomeChat) {
+    const nomePulito = (nomeChat || 'Interlocutore').trim();
+    labelBox2.textContent = `${nomePulito} dice`;
+  }
 
   function aggiornaListaSidebar() {
     listaChatEl.innerHTML = '';
@@ -462,6 +468,7 @@
     schermataVuota.style.display = 'none';
     workspace.style.display = 'flex';
     titoloStanzaEl.textContent = chat.nome;
+    aggiornaEtichetteInterlocutore(chat.nome);
 
     box1.value = chat.testo1 || '';
     box2.value = chat.testo2 || '';
@@ -557,9 +564,10 @@
 
   // Copia link da mandare all'interlocutore
   document.getElementById('btn-copia-link').addEventListener('click', () => {
-    if (!chatAttivaId) return;
+    if (!chatAttivaId || !archivio[chatAttivaId]) return;
     const baseUrl = window.location.origin + window.location.pathname;
-    const linkOspite = `${baseUrl}?ospite=${encodeURIComponent(chatAttivaId)}`;
+    const nomeParam = encodeURIComponent(archivio[chatAttivaId].nome);
+    const linkOspite = `${baseUrl}?ospite=${encodeURIComponent(chatAttivaId)}&nome=${nomeParam}`;
     navigator.clipboard.writeText(linkOspite).then(() => {
       const btn = document.getElementById('btn-copia-link');
       const testoOriginale = btn.textContent;
@@ -621,7 +629,6 @@
           alert('File di backup non valido.');
           return;
         }
-        // Unisce le chat importate all'archivio attuale
         archivio = { ...archivio, ...datiImportati };
         salvaArchivio();
         aggiornaListaSidebar();
