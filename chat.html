@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Impedisce l'indicizzazione sui motori di ricerca -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Area Scrittura Privata</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg-main: #121212;
+    --bg-panel: #1c1c1c;
+    --bg-box: #252525;
+    --border: #383838;
+    --text: #eaeaea;
+    --text-muted: #999;
+    --accent: #4a7c59;
+    --accent-hover: #5c966d;
+    --danger: #8c3b3b;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg-main);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* SIDEBAR WEBMASTER */
+  #sidebar {
+    width: 280px;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+  }
+
+  #sidebar h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .btn:hover { background: var(--accent-hover); }
+  .btn-secondary { background: #333; }
+  .btn-secondary:hover { background: #444; }
+  .btn-danger { background: var(--danger); }
+  .btn-danger:hover { background: #a84848; }
+
+  #lista-chat {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .chat-item {
+    padding: 10px 12px;
+    background: var(--bg-box);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+  }
+  .chat-item:hover { border-color: #555; }
+  .chat-item.attiva {
+    border-color: var(--accent);
+    background: #222e25;
+  }
+  .chat-item-nome {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 190px;
+  }
+
+  /* AREA PRINCIPALE */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+  }
+
+  .workspace {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .barra-superiore {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stato-badge {
+    font-size: 13px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #2c2c2c;
+    color: var(--text-muted);
+  }
+  .stato-badge.online {
+    background: #1e3a26;
+    color: #8ce0a3;
+  }
+
+  .azioni-webmaster {
+    display: flex;
+    gap: 8px;
+  }
+
+  .box-gruppo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .box-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .riquadro-fisso {
+    width: 100%;
+    height: 230px;
+    overflow-y: auto;
+    background: var(--bg-box);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 16px;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
+  }
+  .riquadro-fisso:focus {
+    border-color: var(--accent);
+  }
+  .riquadro-fisso[readonly] {
+    background: #181818;
+    color: #ccc;
+    cursor: default;
+  }
+
+  .btn-mini {
+    background: #2f2f2f;
+    color: #ccc;
+    border: 1px solid #444;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn-mini:hover { background: #3d3d3d; }
+
+  #schermata-vuota {
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 700px) {
+    body { flex-direction: column; overflow-y: auto; height: auto; }
+    #sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+    .riquadro-fisso { height: 190px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- SIDEBAR VISIBILE SOLO AL WEBMASTER -->
+  <aside id="sidebar" style="display: none;">
+    <h2>Le tue chat</h2>
+    <button class="btn" id="btn-nuova">+ Nuova chat</button>
+    <div id="lista-chat"></div>
+  </aside>
+
+  <!-- AREA DI LAVORO -->
+  <main id="main">
+    <div id="schermata-vuota">
+      <p>Seleziona una chat dalla colonna a sinistra oppure creane una nuova.</p>
+    </div>
+
+    <div class="workspace" id="workspace" style="display: none;">
+      <div class="barra-superiore">
+        <div>
+          <strong id="titolo-stanza" style="font-size: 16px; margin-right: 10px;">Chat</strong>
+          <span class="stato-badge" id="stato-connessione">In attesa di collegamento...</span>
+        </div>
+        <div class="azioni-webmaster" id="azioni-webmaster" style="display: none;">
+          <button class="btn btn-secondary" id="btn-copia-link">Copia link ospite</button>
+          <button class="btn btn-danger" id="btn-elimina-chat">Elimina chat</button>
+        </div>
+      </div>
+
+      <!-- RIQUADRO 1: WEBMASTER -->
+      <div class="box-gruppo">
+        <div class="box-header">
+          <span id="label-box1">Il tuo spazio</span>
+          <button class="btn-mini" id="btn-svuota1" style="display: none;">Svuota campo</button>
+        </div>
+        <textarea id="box1" class="riquadro-fisso" placeholder="Scrivi qui..."></textarea>
+      </div>
+
+      <!-- RIQUADRO 2: INTERLOCUTORE -->
+      <div class="box-gruppo">
+        <div class="box-header">
+          <span id="label-box2">Spazio interlocutore</span>
+          <button class="btn-mini" id="btn-svuota2" style="display: none;">Svuota il mio campo</button>
+        </div>
+        <textarea id="box2" class="riquadro-fisso" placeholder="In attesa del testo..."></textarea>
+      </div>
+    </div>
+  </main>
+
+<script>
+(function() {
+  const params = new URLSearchParams(window.location.search);
+  const stanzaOspiteId = params.get('ospite');
+  const isOspite = Boolean(stanzaOspiteId);
+
+  const sidebar = document.getElementById('sidebar');
+  const workspace = document.getElementById('workspace');
+  const schermataVuota = document.getElementById('schermata-vuota');
+  const listaChatEl = document.getElementById('lista-chat');
+  const titoloStanzaEl = document.getElementById('titolo-stanza');
+  const statoEl = document.getElementById('stato-connessione');
+  const azioniWebmasterEl = document.getElementById('azioni-webmaster');
+
+  const box1 = document.getElementById('box1');
+  const box2 = document.getElementById('box2');
+  const labelBox1 = document.getElementById('label-box1');
+  const labelBox2 = document.getElementById('label-box2');
+  const btnSvuota1 = document.getElementById('btn-svuota1');
+  const btnSvuota2 = document.getElementById('btn-svuota2');
+
+  let peer = null;
+  let connAttiva = null;
+  let chatAttivaId = null;
+
+  // Archivio locale (usato solo dal Webmaster)
+  const STORAGE_KEY = 'mp_private_chats_v1';
+  let archivio = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+
+  function salvaArchivio() {
+    if (!isOspite) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(archivio));
+    }
+  }
+
+  function scorriInBasso(el) {
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function impostaStato(testo, online) {
+    statoEl.textContent = testo;
+    if (online) {
+      statoEl.classList.add('online');
+    } else {
+      statoEl.classList.remove('online');
+    }
+  }
+
+  function generaCodiceUnivoco() {
+    return 'mp-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 8);
+  }
+
+  // ==========================================
+  // MODALITÀ OSPITE (chi apre il link ricevuto)
+  // ==========================================
+  if (isOspite) {
+    schermataVuota.style.display = 'none';
+    workspace.style.display = 'flex';
+    titoloStanzaEl.textContent = 'Conversazione diretta';
+
+    // L'ospite legge box1 e scrive solo su box2
+    box1.setAttribute('readonly', true);
+    box1.placeholder = 'In attesa che l\'altro scriva...';
+    labelBox1.textContent = 'Messaggio ricevuto';
+
+    box2.removeAttribute('readonly');
+    box2.placeholder = 'Scrivi qui la tua risposta...';
+    labelBox2.textContent = 'Il tuo spazio (scrivi qui)';
+    btnSvuota2.style.display = 'inline-block';
+
+    peer = new Peer();
+
+    peer.on('open', () => {
+      impostaStato('Connessione in corso...', false);
+      const conn = peer.connect(stanzaOspiteId, { reliable: true });
+
+      conn.on('open', () => {
+        connAttiva = conn;
+        impostaStato('Collegato in diretta', true);
+      });
+
+      conn.on('data', (dati) => {
+        if (dati.tipo === 'occupato') {
+          impostaStato('Stanza occupata da un altro utente', false);
+          box2.setAttribute('readonly', true);
+          conn.close();
+          return;
+        }
+        if (dati.tipo === 'sincronizza') {
+          box1.value = dati.testo1 || '';
+          box2.value = dati.testo2 || '';
+          scorriInBasso(box1);
+          scorriInBasso(box2);
+        }
+        if (dati.tipo === 'aggiorna_box1') {
+          box1.value = dati.testo;
+          scorriInBasso(box1);
+        }
+      });
+
+      conn.on('close', () => {
+        connAttiva = null;
+        impostaStato('Interlocutore disconnesso', false);
+      });
+    });
+
+    peer.on('error', () => {
+      impostaStato('Interlocutore non ancora online (ricarica tra poco)', false);
+    });
+
+    box2.addEventListener('input', () => {
+      scorriInBasso(box2);
+      if (connAttiva && connAttiva.open) {
+        connAttiva.send({ tipo: 'aggiorna_box2', testo: box2.value });
+      }
+    });
+
+    btnSvuota2.addEventListener('click', () => {
+      box2.value = '';
+      if (connAttiva && connAttiva.open) {
+        connAttiva.send({ tipo: 'aggiorna_box2', testo: '' });
+      }
+    });
+
+    return;
+  }
+
+  // ==========================================
+  // MODALITÀ WEBMASTER (solo sul tuo browser)
+  // ==========================================
+  sidebar.style.display = 'flex';
+  azioniWebmasterEl.style.display = 'flex';
+  btnSvuota1.style.display = 'inline-block';
+
+  // Il Webmaster scrive su box1 e legge box2
+  box1.removeAttribute('readonly');
+  labelBox1.textContent = 'Il tuo spazio (scrivi qui)';
+
+  box2.setAttribute('readonly', true);
+  labelBox2.textContent = 'Risposta interlocutore';
+
+  function aggiornaListaSidebar() {
+    listaChatEl.innerHTML = '';
+    const ids = Object.keys(archivio);
+    ids.forEach(id => {
+      const chat = archivio[id];
+      const div = document.createElement('div');
+      div.className = 'chat-item' + (id === chatAttivaId ? ' attiva' : '');
+      div.innerHTML = `<span class="chat-item-nome">${chat.nome}</span>`;
+      div.addEventListener('click', () => apriChat(id));
+      listaChatEl.appendChild(div);
+    });
+  }
+
+  function apriChat(id) {
+    if (peer) {
+      peer.destroy();
+      peer = null;
+      connAttiva = null;
+    }
+
+    chatAttivaId = id;
+    const chat = archivio[id];
+    if (!chat) return;
+
+    aggiornaListaSidebar();
+    schermataVuota.style.display = 'none';
+    workspace.style.display = 'flex';
+    titoloStanzaEl.textContent = chat.nome;
+
+    box1.value = chat.testo1 || '';
+    box2.value = chat.testo2 || '';
+    scorriInBasso(box1);
+    scorriInBasso(box2);
+
+    impostaStato('In attesa che l\'ospite apra il link...', false);
+
+    // Apre il nodo PeerJS con l'ID fisso della chat
+    peer = new Peer(id);
+
+    peer.on('connection', (conn) => {
+      // Blocca eventuali terzi utenti se c'è già un ospite collegato
+      if (connAttiva && connAttiva.open) {
+        conn.on('open', () => {
+          conn.send({ tipo: 'occupato' });
+          setTimeout(() => conn.close(), 300);
+        });
+        return;
+      }
+
+      connAttiva = conn;
+
+      conn.on('open', () => {
+        impostaStato('Ospite collegato in diretta', true);
+        // Invia subito lo stato attuale salvato sul tuo PC
+        conn.send({
+          tipo: 'sincronizza',
+          testo1: box1.value,
+          testo2: box2.value
+        });
+      });
+
+      conn.on('data', (dati) => {
+        if (dati.tipo === 'aggiorna_box2') {
+          box2.value = dati.testo;
+          archivio[chatAttivaId].testo2 = dati.testo;
+          salvaArchivio();
+          scorriInBasso(box2);
+        }
+      });
+
+      conn.on('close', () => {
+        connAttiva = null;
+        impostaStato('Ospite disconnesso (chat salvata)', false);
+      });
+    });
+
+    peer.on('error', (err) => {
+      if (err.type === 'unavailable-id') {
+        impostaStato('Stanza già aperta in un\'altra scheda del browser', false);
+      } else {
+        impostaStato('Pronto (in attesa dell\'ospite)', false);
+      }
+    });
+  }
+
+  // Nuova chat
+  document.getElementById('btn-nuova').addEventListener('click', () => {
+    const nome = prompt('Nome contatto o titolo della chat:');
+    if (!nome || !nome.trim()) return;
+    const id = generaCodiceUnivoco();
+    archivio[id] = {
+      nome: nome.trim(),
+      testo1: '',
+      testo2: '',
+      creataIl: Date.now()
+    };
+    salvaArchivio();
+    apriChat(id);
+  });
+
+  // Scrittura in tempo reale del Webmaster
+  box1.addEventListener('input', () => {
+    scorriInBasso(box1);
+    if (!chatAttivaId || !archivio[chatAttivaId]) return;
+    archivio[chatAttivaId].testo1 = box1.value;
+    salvaArchivio();
+
+    if (connAttiva && connAttiva.open) {
+      connAttiva.send({ tipo: 'aggiorna_box1', testo: box1.value });
+    }
+  });
+
+  // Svuota solo il riquadro del Webmaster
+  btnSvuota1.addEventListener('click', () => {
+    box1.value = '';
+    if (chatAttivaId && archivio[chatAttivaId]) {
+      archivio[chatAttivaId].testo1 = '';
+      salvaArchivio();
+    }
+    if (connAttiva && connAttiva.open) {
+      connAttiva.send({ tipo: 'aggiorna_box1', testo: '' });
+    }
+  });
+
+  // Copia link da mandare all'interlocutore
+  document.getElementById('btn-copia-link').addEventListener('click', () => {
+    if (!chatAttivaId) return;
+    const baseUrl = window.location.origin + window.location.pathname;
+    const linkOspite = `${baseUrl}?ospite=${encodeURIComponent(chatAttivaId)}`;
+    navigator.clipboard.writeText(linkOspite).then(() => {
+      const btn = document.getElementById('btn-copia-link');
+      const testoOriginale = btn.textContent;
+      btn.textContent = 'Link copiato!';
+      setTimeout(() => { btn.textContent = testoOriginale; }, 2000);
+    });
+  });
+
+  // Elimina definitivamente la chat dall'archivio del Webmaster
+  document.getElementById('btn-elimina-chat').addEventListener('click', () => {
+    if (!chatAttivaId) return;
+    if (!confirm('Vuoi eliminare definitivamente questa chat e invalidare il link?')) return;
+
+    if (connAttiva) connAttiva.close();
+    if (peer) peer.destroy();
+
+    delete archivio[chatAttivaId];
+    salvaArchivio();
+    chatAttivaId = null;
+
+    workspace.style.display = 'none';
+    schermataVuota.style.display = 'block';
+    aggiornaListaSidebar();
+  });
+
+  // Avvio iniziale
+  aggiornaListaSidebar();
+  const primeChat = Object.keys(archivio);
+  if (primeChat.length > 0) {
+    apriChat(primeChat[0]);
+  }
+})();
+</script>
+</body>
+</html>
