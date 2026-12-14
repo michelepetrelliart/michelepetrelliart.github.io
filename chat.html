@@ -116,6 +116,18 @@
     max-width: 210px;
   }
 
+  .backup-azioni {
+    display: flex;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .backup-azioni .btn {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
   /* AREA PRINCIPALE */
   #main {
     flex: 1;
@@ -238,6 +250,11 @@
     <h2>Le tue chat</h2>
     <button class="btn" id="btn-nuova">+ Nuova chat</button>
     <div id="lista-chat"></div>
+    <div class="backup-azioni">
+      <button class="btn btn-secondary" id="btn-esporta">Esporta backup</button>
+      <button class="btn btn-secondary" id="btn-importa">Importa backup</button>
+      <input type="file" id="input-importa" accept=".json" style="display: none;">
+    </div>
   </aside>
 
   <!-- AREA DI LAVORO -->
@@ -338,7 +355,6 @@
     workspace.style.display = 'flex';
     titoloStanzaEl.textContent = 'Conversazione diretta';
 
-    // L'ospite legge box1 e scrive solo su box2
     box1.setAttribute('readonly', true);
     box1.placeholder = 'In attesa che l\'altro scriva...';
     labelBox1.textContent = 'Messaggio ricevuto';
@@ -412,7 +428,6 @@
   azioniWebmasterEl.style.display = 'flex';
   btnSvuota1.style.display = 'inline-block';
 
-  // Il Webmaster scrive su box1 e legge box2
   box1.removeAttribute('readonly');
   labelBox1.textContent = 'Il tuo spazio (scrivi qui)';
 
@@ -455,11 +470,9 @@
 
     impostaStato('In attesa che l\'ospite apra il link...', false);
 
-    // Apre il nodo PeerJS con l'ID fisso della chat
     peer = new Peer(id);
 
     peer.on('connection', (conn) => {
-      // Blocca eventuali terzi utenti se c'è già un ospite collegato
       if (connAttiva && connAttiva.open) {
         conn.on('open', () => {
           conn.send({ tipo: 'occupato' });
@@ -472,7 +485,6 @@
 
       conn.on('open', () => {
         impostaStato('Ospite collegato in diretta', true);
-        // Invia subito lo stato attuale salvato sul tuo PC
         conn.send({
           tipo: 'sincronizza',
           testo1: box1.value,
@@ -571,6 +583,62 @@
     workspace.style.display = 'none';
     schermataVuota.style.display = 'block';
     aggiornaListaSidebar();
+  });
+
+  // Esporta backup JSON
+  document.getElementById('btn-esporta').addEventListener('click', () => {
+    const ids = Object.keys(archivio);
+    if (ids.length === 0) {
+      alert('Non ci sono chat da esportare.');
+      return;
+    }
+    const contenuto = JSON.stringify(archivio, null, 2);
+    const blob = new Blob([contenuto], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dataOggi = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `chat-backup-${dataOggi}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Importa backup JSON
+  const inputImporta = document.getElementById('input-importa');
+  document.getElementById('btn-importa').addEventListener('click', () => {
+    inputImporta.click();
+  });
+
+  inputImporta.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const datiImportati = JSON.parse(ev.target.result);
+        if (typeof datiImportati !== 'object' || datiImportati === null || Array.isArray(datiImportati)) {
+          alert('File di backup non valido.');
+          return;
+        }
+        // Unisce le chat importate all'archivio attuale
+        archivio = { ...archivio, ...datiImportati };
+        salvaArchivio();
+        aggiornaListaSidebar();
+        const chiavi = Object.keys(archivio);
+        if (chiavi.length > 0 && !chatAttivaId) {
+          apriChat(chiavi[0]);
+        } else if (chatAttivaId && archivio[chatAttivaId]) {
+          apriChat(chatAttivaId);
+        }
+        alert('Backup importato correttamente.');
+      } catch (err) {
+        alert('Errore nella lettura del file JSON.');
+      } finally {
+        inputImporta.value = '';
+      }
+    };
+    reader.readAsText(file);
   });
 
   // Avvio iniziale
